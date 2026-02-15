@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<title>Player Analysis</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #0f1115;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  padding: 40px 0;
+}
+
+.app {
+  width: 420px;
+  background: #181c23;
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.header {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 22px;
+  letter-spacing: 0.3px;
+}
+
+.question {
+  font-size: 16px;
+  margin-bottom: 18px;
+  line-height: 1.6;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 11px;
+  background: #2a3140;
+  color: white;
+  cursor: pointer;
+  transition: 0.15s ease;
+  font-size: 14px;
+}
+
+button:hover {
+  background: #3a4458;
+  transform: translateY(-1px);
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.result-block {
+  background: #11151c;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.label {
+  font-size: 13px;
+  opacity: 0.6;
+  margin-bottom: 4px;
+}
+
+.score {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.desc {
+  font-size: 13px;
+  opacity: 0.85;
+  line-height: 1.6;
+}
+
+.summary {
+  background: linear-gradient(135deg, #2563eb, #22c55e);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.summary-title {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.summary-main {
+  font-size: 18px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+  <div class="header">Player Analysis</div>
+  <div id="content"></div>
+</div>
+
+<script>
+const QUESTIONS = [
+  { key: "talk", label: "話し出し行動（自発的な情報発信の量）" },
+  { key: "reaction", label: "反応行動（他者発言へのリアクション）" },
+  { key: "solo", label: "単独行動の少なさ" },
+  { key: "sync", label: "同時行動（味方とタイミングを合わせる）" },
+  { key: "deathReport", label: "デス後報告" },
+  { key: "reset", label: "切り替え（メンタルリセット速度）" }
+];
+
+const TEXT_MAP = {
+  talk: {
+    4:["ラウンド開始前に毎回発言がある","接敵時ほぼ毎回最初に状況を伝える","提案や方向性の声出しを自分から行う"],
+    3:["半数以上のラウンドで自分から発言","味方が話していない時間を埋める発言がある"],
+    2:["必要な場面では発言する","自分発信は少ないが無言ではない"],
+    1:["指名されれば話す","自分からはほぼ話さない"],
+    0:["試合中に自発発言がない"]
+  },
+  reaction: {
+    4:["味方の報告に毎回返答","即反応が多い"],
+    3:["重要な報告には反応している"],
+    2:["反応する時としない時がある"],
+    1:["反応は稀"],
+    0:["他者発言に対する返答なし"]
+  },
+  solo: {
+    4:["常に味方の近くで行動"],
+    3:["基本は集団行動"],
+    2:["集団と単独が半々"],
+    1:["単独行動が目立つ"],
+    0:["常にチームと離れている"]
+  },
+  sync: {
+    4:["複数人での動きが多い"],
+    3:["合わせる意識が見える"],
+    2:["同時の時もある"],
+    1:["基本バラバラ"],
+    0:["完全に個別行動"]
+  },
+  deathReport: {
+    4:["倒された直後に必ず報告"],
+    3:["報告しないラウンドが少数"],
+    2:["報告にムラがある"],
+    1:["報告は稀"],
+    0:["デス後無言"]
+  },
+  reset: {
+    4:["切り替えが非常に早い"],
+    3:["短時間で戻る"],
+    2:["徐々に回復"],
+    1:["引きずる場面あり"],
+    0:["明確に引きずる"]
+  }
+};
+
+let index = 0;
+let answers = {};
+
+function render() {
+  const root = document.getElementById("content");
+
+  if (index < QUESTIONS.length) {
+    const q = QUESTIONS[index];
+
+    root.innerHTML = `
+      <div class="question">${q.label}</div>
+      <div class="buttons">
+        ${[0,1,2,3,4].map(v =>
+          `<button onclick="select(${v})">${v}</button>`).join("")
+        }
+      </div>
+      <div class="nav">
+        <button onclick="back()">戻る</button>
+        <div>${index+1} / ${QUESTIONS.length}</div>
+      </div>
+    `;
+  } else {
+    renderResult();
+  }
+}
+
+function select(val) {
+  answers[QUESTIONS[index].key] = val;
+  index++;
+  render();
+}
+
+function back() {
+  if (index === 0) return;
+  index--;
+  render();
+}
+
+function renderLines(category, score) {
+  return (TEXT_MAP[category][score] || [])
+    .map(t => "・" + t)
+    .join("<br>");
+}
+
+function renderResult() {
+  const avgComm = Math.round((answers.talk + answers.reaction) / 2);
+  const avgTeam = Math.round((answers.solo + answers.sync) / 2);
+
+  let type = "バランス型";
+  if (avgComm >= 3 && avgTeam >= 3) type = "戦略リード型";
+  if (answers.talk === 4) type = "コミュニケーション主導型";
+  if (answers.reset === 4) type = "安定遂行型";
+
+  document.getElementById("content").innerHTML = `
+    <div class="summary">
+      <div class="summary-title">一言でいうと</div>
+      <div class="summary-main">${type}</div>
+    </div>
+
+    ${QUESTIONS.map(q => `
+      <div class="result-block">
+        <div class="label">${q.label}</div>
+        <div class="score">${answers[q.key]}</div>
+        <div class="desc">${renderLines(q.key, answers[q.key])}</div>
+      </div>
+    `).join("")}
+
+    <button onclick="restart()">最初から</button>
+  `;
+}
+
+function restart() {
+  index = 0;
+  answers = {};
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>
